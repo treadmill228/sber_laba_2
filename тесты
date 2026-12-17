@@ -1,0 +1,70 @@
+import Testing
+@testable import Chernyak_Lab_1
+
+struct PhoneValidatorTests {
+
+    @Test("Международный российский номер")
+    func internationalRussianNumber() {
+        #expect(PhoneValidator.isValid("+79991234567"))
+    }
+
+    @Test("Внутрироссийский номер (8 / 7)")
+    func domesticRussianNumber() {
+        #expect(PhoneValidator.isValid("89991234567"))
+        #expect(PhoneValidator.isValid("79991234567"))
+    }
+
+    @Test("Форматированные номера", arguments: [
+        "+7 (999) 123-45-67",
+        "8 999 123 45 67",
+        "+7-999-123-45-67"
+    ])
+    func formattedNumber(_ number: String) {
+        #expect(PhoneValidator.isValid(number))
+    }
+
+    @Test("Городские и сервисные российские номера", arguments: [
+        "+7 (495) 123-45-67",
+        "+73831234567",
+        "88001234567"
+    ])
+    func russianLandlineAndServiceNumbers(_ number: String) {
+        #expect(PhoneValidator.isValid(number))
+    }
+
+    @Test("Зарубежные номера отклоняются", arguments: [
+        "+12025550123",
+        "+77011234567",
+        "+76001234567"
+    ])
+    func foreignNumber(_ number: String) {
+        #expect(!PhoneValidator.isValid(number))
+    }
+
+    @Test("Неверная длина", arguments: [
+        "+7999123456",
+        "+799912345678",
+        "9991234567"
+    ])
+    func wrongLength(_ number: String) {
+        #expect(!PhoneValidator.isValid(number))
+    }
+
+    @Test("Недопустимые символы и форматирование", arguments: [
+        "+7999abc4567",
+        "+7 (999 123-45-67",
+        "+7999.123.45.67",
+        "+79991234567\n"
+    ])
+    func invalidCharactersAndFormatting(_ number: String) {
+        #expect(!PhoneValidator.isValid(number))
+    }
+
+    @Test("Пустая строка", arguments: [
+        "",
+        "   "
+    ])
+    func emptyNumber(_ number: String) {
+        #expect(!PhoneValidator.isValid(number))
+    }
+}
