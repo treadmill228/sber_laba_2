@@ -1,0 +1,123 @@
+import UIKit
+
+class ProductCell: UICollectionViewCell {
+    
+    let imageView = UIImageView()
+    let titleLabel = UILabel()
+    let priceLabel = UILabel()
+    
+    private var imageTask: Task<Void, Never>?
+    private var currentProductID: Int?
+    
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        contentView.layer.cornerRadius = 12
+        contentView.clipsToBounds = true
+
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        imageView.layer.cornerRadius = 8
+        imageView.backgroundColor = AppPalette.cream.withAlphaComponent(0.6)
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(imageView)
+        
+        titleLabel.font = .systemFont(ofSize: 16, weight: .semibold)
+        titleLabel.numberOfLines = 2
+        titleLabel.textColor = AppPalette.ink
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(titleLabel)
+        
+        priceLabel.font = .systemFont(ofSize: 14)
+        priceLabel.textColor = AppPalette.muted
+        priceLabel.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(priceLabel)
+        
+        NSLayoutConstraint.activate([
+            imageView.leadingAnchor.constraint(
+                equalTo: contentView.leadingAnchor,
+                constant: 12
+            ),
+            imageView.centerYAnchor.constraint(
+                equalTo: contentView.centerYAnchor
+            ),
+            imageView.widthAnchor.constraint(equalToConstant: 48),
+            imageView.heightAnchor.constraint(equalToConstant: 48),
+            
+            titleLabel.topAnchor.constraint(
+                equalTo: contentView.topAnchor,
+                constant: 12
+            ),
+            titleLabel.leadingAnchor.constraint(
+                equalTo: imageView.trailingAnchor,
+                constant: 10
+            ),
+            titleLabel.trailingAnchor.constraint(
+                equalTo: contentView.trailingAnchor,
+                constant: -12
+            ),
+            
+            priceLabel.topAnchor.constraint(
+                equalTo: titleLabel.bottomAnchor,
+                constant: 8
+            ),
+            priceLabel.leadingAnchor.constraint(
+                equalTo: titleLabel.leadingAnchor
+            ),
+            priceLabel.trailingAnchor.constraint(
+                equalTo: titleLabel.trailingAnchor
+            ),
+            priceLabel.bottomAnchor.constraint(
+                lessThanOrEqualTo: contentView.bottomAnchor,
+                constant: -12
+            )
+        ])
+    }
+    
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        imageTask?.cancel()
+        imageTask = nil
+        imageView.image = nil
+        currentProductID = nil
+    }
+    
+    func configure(product: Product, color: UIColor) {
+        titleLabel.text = product.title
+        priceLabel.text = "Цена: \(product.price)"
+        contentView.backgroundColor = color
+        
+        currentProductID = product.id
+        imageView.image = nil
+        loadImage(from: product.thumbnail, productID: product.id)
+    }
+    
+    private func loadImage(from urlString: String, productID: Int) {
+        imageTask?.cancel()
+        
+        guard let url = URL(string: urlString) else { return }
+        let request = URLRequest(
+            url: url,
+            cachePolicy: .returnCacheDataElseLoad
+        )
+        
+        imageTask = Task { [weak self] in
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard !Task.isCancelled else { return }
+                if let http = response as? HTTPURLResponse,
+                   !(200...299).contains(http.statusCode) {
+                    return
+                }
+                guard let image = UIImage(data: data) else { return }
+                guard let self, self.currentProductID == productID else { return }
+                self.imageView.image = image
+            } catch {
+                // Отмена или сетевая ошибка — остаётся placeholder
+            }
+        }
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("Используйте программный инициализатор")
+    }
+}
