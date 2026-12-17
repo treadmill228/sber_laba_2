@@ -1,0 +1,42 @@
+import Foundation
+
+enum NameValidator {
+    /// Максимальная длина имени и фамилии.
+    static let maxLength = 20
+
+    struct EditResult: Equatable {
+        let value: String
+        let showsLimitMessage: Bool
+    }
+
+    /// Обрабатывает новое значение поля «Имя»/«Фамилия» после ввода.
+    ///
+    /// - Parameters:
+    ///   - input: значение, полученное после ввода пользователя.
+    ///   - previouslyShowingMessage: было ли сообщение о превышении
+    ///     длины показано до этого ввода.
+    /// - Returns: значение, которое нужно записать в поле (обрезанное
+    ///   до `maxLength`), и флаг — показывать ли сообщение о превышении.
+    static func applyLimit(
+        to input: String,
+        previouslyShowingMessage: Bool
+    ) -> EditResult {
+        if input.count > maxLength {
+            return EditResult(
+                value: String(input.prefix(maxLength)),
+                showsLimitMessage: true
+            )
+        }
+        if input.count < maxLength {
+            return EditResult(
+                value: input,
+                showsLimitMessage: false
+            )
+        }
+        // Ровно maxLength символов — состояние сообщения не меняется.
+        return EditResult(
+            value: input,
+            showsLimitMessage: previouslyShowingMessage
+        )
+    }
+}
