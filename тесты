@@ -1,8 +1,9 @@
 import Testing
 @testable import Chernyak_Lab_1
 
-struct PhoneValidatorTests {
+// MARK: - Тесты валидатора телефона
 
+struct PhoneValidatorTests {
     @Test("Международный российский номер")
     func internationalRussianNumber() {
         #expect(PhoneValidator.isValid("+79991234567"))
@@ -66,5 +67,210 @@ struct PhoneValidatorTests {
     ])
     func emptyNumber(_ number: String) {
         #expect(!PhoneValidator.isValid(number))
+    }
+}
+
+// MARK: - Тесты ограничения длины имени и фамилии
+
+struct NameValidatorTests {
+
+    private typealias EditResult = NameValidator.EditResult
+
+    // MARK: Константа
+
+    @Test("Лимит длины имени и фамилии равен 20")
+    func maxLengthIsTwenty() {
+        #expect(NameValidator.maxLength == 20)
+    }
+
+    // MARK: Ввод в пределах лимита
+
+    @Test("Короткое имя не обрезается и не вызывает сообщение", arguments: [
+        "",
+        "А",
+        "Анна",
+        "Анна Мария",
+        "Иван Иванович",
+        "Александр"
+    ])
+    func shortFirstNameIsPreserved(_ input: String) {
+        let result = NameValidator.applyLimit(
+            to: input,
+            previouslyShowingMessage: false
+        )
+        #expect(result.value == input)
+        #expect(result.showsLimitMessage == false)
+    }
+
+    @Test("Короткая фамилия не обрезается и не вызывает сообщение", arguments: [
+        "",
+        "А",
+        "Иванова",
+        "Иванов-Петров",
+        "Константинопольская"
+    ])
+    func shortLastNameIsPreserved(_ input: String) {
+        let result = NameValidator.applyLimit(
+            to: input,
+            previouslyShowingMessage: false
+        )
+        #expect(result.value == input)
+        #expect(result.showsLimitMessage == false)
+    }
+
+    // MARK: Ровно 20 символов
+
+    @Test("Ровно 20 символов — значение сохраняется, сообщение не появляется")
+    func exactlyTwentyFromNoError() {
+        let input = String(repeating: "а", count: 20)
+        let result = NameValidator.applyLimit(
+            to: input,
+            previouslyShowingMessage: false
+        )
+        #expect(result == EditResult(value: input, showsLimitMessage: false))
+    }
+
+    @Test("Ровно 20 символов — ранее показанное сообщение сохраняется")
+    func exactlyTwentyKeepsMessage() {
+        let input = String(repeating: "а", count: 20)
+        let result = NameValidator.applyLimit(
+            to: input,
+            previouslyShowingMessage: true
+        )
+        #expect(result == EditResult(value: input, showsLimitMessage: true))
+    }
+
+    // MARK: Превышение лимита
+
+    @Test("21 символ — обрезается до 20, сообщение показывается")
+    func twentyOneChars() {
+        let input = String(repeating: "а", count: 21)
+        let result = NameValidator.applyLimit(
+            to: input,
+            previouslyShowingMessage: false
+        )
+        #expect(result.value == String(repeating: "а", count: 20))
+        #expect(result.value.count == 20)
+        #expect(result.showsLimitMessage == true)
+    }
+
+    @Test("Значительно длиннее 20 — обрезается до 20, сообщение показывается", arguments: [
+        21, 30, 100, 1000
+    ])
+    func muchLonger(_ length: Int) {
+        let input = String(repeating: "а", count: length)
+        let result = NameValidator.applyLimit(
+            to: input,
+            previouslyShowingMessage: false
+        )
+        #expect(result.value.count == 20)
+        #expect(result.showsLimitMessage == true)
+    }
+
+    // MARK: Сброс сообщения
+
+    @Test("После сообщения ввод 19 символов убирает сообщение")
+    func droppingBelowLimitClearsMessage() {
+        let input = String(repeating: "а", count: 19)
+        let result = NameValidator.applyLimit(
+            to: input,
+            previouslyShowingMessage: true
+        )
+        #expect(result.value == input)
+        #expect(result.showsLimitMessage == false)
+    }
+
+    @Test("Пустая строка после сообщения убирает сообщение")
+    func emptyClearsMessage() {
+        let result = NameValidator.applyLimit(
+            to: "",
+            previouslyShowingMessage: true
+        )
+        #expect(result.value == "")
+        #expect(result.showsLimitMessage == false)
+    }
+
+    // MARK: Сохранение содержимого при обрезке
+
+    @Test("Обрезка сохраняет первые 20 символов без изменений")
+    func truncationKeepsPrefix() {
+        let input = "Абвгдеёжзийклмнопрстуфхцчшщ"
+        let result = NameValidator.applyLimit(
+            to: input,
+            previouslyShowingMessage: false
+        )
+        #expect(result.value == "Абвгдеёжзийклмнопр")
+        #expect(result.value.count == 20)
+    }
+
+    @Test("Пробелы считаются символами")
+    func spacesCounted() {
+        let input = "Александра Александровна"
+        let result = NameValidator.applyLimit(
+            to: input,
+            previouslyShowingMessage: false
+        )
+        #expect(result.value == "Александра Александр")
+        #expect(result.value.count == 20)
+        #expect(result.showsLimitMessage == true)
+    }
+
+    @Test("Эмодзи считаются как один символ (grapheme cluster)")
+    func emojiCountAsSingleGrapheme() {
+        let input = String(repeating: "😀", count: 21)
+        let result = NameValidator.applyLimit(
+            to: input,
+            previouslyShowingMessage: false
+        )
+        #expect(result.value == String(repeating: "😀", count: 20))
+        #expect(result.value.count == 20)
+        #expect(result.showsLimitMessage == true)
+    }
+
+    // MARK: Явная проверка для обоих полей
+
+    @Test(
+        "Ограничение применяется одинаково к имени и фамилии",
+        arguments: [
+            ("Имя", "Александр Александрович"),
+            ("Фамилия", "Александров-Константинопольский")
+        ]
+    )
+    func limitWorksForBothFields(_ field: String, _ input: String) {
+        let result = NameValidator.applyLimit(
+            to: input,
+            previouslyShowingMessage: false
+        )
+        #expect(result.value.count == 20, "Поле: \(field)")
+        #expect(result.value == String(input.prefix(20)), "Поле: \(field)")
+        #expect(result.showsLimitMessage == true, "Поле: \(field)")
+    }
+
+    // MARK: Полный сценарий
+
+    @Test("Сценарий: 20 → 21 → удаление одного символа")
+    func fullUserScenario() {
+        let twenty = String(repeating: "а", count: 20)
+        var result = NameValidator.applyLimit(
+            to: twenty,
+            previouslyShowingMessage: false
+        )
+        #expect(result == EditResult(value: twenty, showsLimitMessage: false))
+
+        let twentyOne = String(repeating: "а", count: 21)
+        result = NameValidator.applyLimit(
+            to: twentyOne,
+            previouslyShowingMessage: result.showsLimitMessage
+        )
+        #expect(result.value.count == 20)
+        #expect(result.showsLimitMessage == true)
+
+        let nineteen = String(repeating: "а", count: 19)
+        result = NameValidator.applyLimit(
+            to: nineteen,
+            previouslyShowingMessage: result.showsLimitMessage
+        )
+        #expect(result.value.count == 19)
+        #expect(result.showsLimitMessage == false)
     }
 }
